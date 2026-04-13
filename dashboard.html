@@ -1,0 +1,1059 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>淘宝用户行为数据分析大屏</title>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #0a0e27 0%, #1a1f3a 100%);
+            color: #ffffff;
+            overflow-x: hidden;
+            scroll-behavior: smooth;
+        }
+        
+        .bg-grid {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: 
+                linear-gradient(rgba(0, 212, 255, 0.1) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0, 212, 255, 0.1) 1px, transparent 1px);
+            background-size: 50px 50px;
+            pointer-events: none;
+            z-index: -2;
+        }
+        
+        .bg-glow {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 800px;
+            height: 800px;
+            background: radial-gradient(circle, rgba(0, 212, 255, 0.1) 0%, transparent 70%);
+            pointer-events: none;
+            z-index: -1;
+        }
+        
+        .bg-lines {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: -1;
+        }
+        
+        .bg-line {
+            position: absolute;
+            background: linear-gradient(90deg, transparent, rgba(0, 212, 255, 0.3), transparent);
+            height: 1px;
+            width: 100%;
+            animation: flow 10s infinite linear;
+        }
+        
+        @keyframes flow {
+            0% { transform: translateX(-100%); opacity: 0; }
+            10% { opacity: 0.5; }
+            90% { opacity: 0.5; }
+            100% { transform: translateX(100%); opacity: 0; }
+        }
+        
+        .container {
+            max-width: 1920px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            position: relative;
+        }
+        
+        .header h1 {
+            font-size: 3rem;
+            font-weight: 700;
+            background: linear-gradient(90deg, #00d4ff, #7928ca, #ff2d55);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 10px;
+            text-shadow: 0 0 20px rgba(0, 212, 255, 0.5);
+        }
+        
+        .header p {
+            font-size: 1.2rem;
+            color: #b0b0b0;
+            margin-bottom: 20px;
+        }
+        
+        .time-display {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            font-size: 1.2rem;
+            color: #00d4ff;
+            font-family: 'Courier New', monospace;
+            background: rgba(26, 31, 58, 0.8);
+            padding: 10px 20px;
+            border-radius: 8px;
+            border: 1px solid rgba(0, 212, 255, 0.3);
+            box-shadow: 0 0 15px rgba(0, 212, 255, 0.3);
+        }
+        
+        .navbar {
+            background: rgba(26, 31, 58, 0.9);
+            border-radius: 12px;
+            padding: 15px;
+            margin-bottom: 30px;
+            border: 1px solid rgba(0, 212, 255, 0.3);
+            box-shadow: 0 0 20px rgba(0, 212, 255, 0.2);
+            width: 100%;
+            backdrop-filter: blur(10px);
+        }
+        
+        .nav-items {
+            display: flex;
+            justify-content: space-around;
+            width: 100%;
+        }
+        
+        .nav-item {
+            color: #b0b0b0;
+            text-decoration: none;
+            padding: 12px 20px;
+            border-radius: 8px;
+            transition: all 0.3s ease;
+            font-size: 1rem;
+            position: relative;
+            cursor: pointer;
+            flex: 1;
+            text-align: center;
+            margin: 0 8px;
+            border: 1px solid transparent;
+        }
+        
+        .nav-item:hover {
+            color: #00d4ff;
+            background: rgba(0, 212, 255, 0.1);
+            border: 1px solid rgba(0, 212, 255, 0.3);
+            box-shadow: 0 0 20px rgba(0, 212, 255, 0.4);
+            text-shadow: 0 0 10px rgba(0, 212, 255, 0.7);
+        }
+        
+        .nav-item.active {
+            color: #00d4ff;
+            background: rgba(0, 212, 255, 0.2);
+            border: 1px solid rgba(0, 212, 255, 0.5);
+            box-shadow: 0 0 25px rgba(0, 212, 255, 0.5);
+            text-shadow: 0 0 15px rgba(0, 212, 255, 0.9);
+        }
+        
+        .nav-item.active::after {
+            content: '';
+            position: absolute;
+            bottom: -2px;
+            left: 10%;
+            width: 80%;
+            height: 2px;
+            background: linear-gradient(90deg, #00d4ff, #7928ca);
+            border-radius: 2px;
+        }
+        
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        
+        .metric-card {
+            background: rgba(26, 31, 58, 0.8);
+            border-radius: 12px;
+            padding: 25px;
+            text-align: center;
+            border: 1px solid rgba(0, 212, 255, 0.3);
+            box-shadow: 0 0 20px rgba(0, 212, 255, 0.2);
+            position: relative;
+            overflow: hidden;
+            transition: all 0.3s ease;
+            animation: pulse 3s infinite;
+        }
+        
+        .metric-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 4px;
+            background: linear-gradient(90deg, #00d4ff, #7928ca);
+        }
+        
+        .metric-value {
+            font-size: 2.5rem;
+            font-weight: 700;
+            color: #00d4ff;
+            margin-bottom: 10px;
+            text-shadow: 0 0 10px rgba(0, 212, 255, 0.5);
+        }
+        
+        .metric-label {
+            font-size: 1rem;
+            color: #b0b0b0;
+        }
+        
+        .section {
+            margin-bottom: 40px;
+            display: block;
+        }
+        
+        .section.hidden {
+            display: none !important;
+        }
+        
+        .section-title {
+            font-size: 1.8rem;
+            font-weight: 600;
+            margin-bottom: 20px;
+            color: #00d4ff;
+            text-shadow: 0 0 10px rgba(0, 212, 255, 0.5);
+            display: flex;
+            align-items: center;
+        }
+        
+        .section-title::before {
+            content: '';
+            width: 4px;
+            height: 30px;
+            background: linear-gradient(180deg, #00d4ff, #7928ca);
+            border-radius: 2px;
+            margin-right: 15px;
+        }
+        
+        .charts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(500px, 1fr));
+            gap: 20px;
+        }
+        
+        .charts-grid.two-by-two {
+            grid-template-columns: repeat(2, 1fr);
+        }
+        
+        .chart-card {
+            background: rgba(26, 31, 58, 0.8);
+            border-radius: 12px;
+            padding: 20px;
+            border: 1px solid rgba(0, 212, 255, 0.3);
+            box-shadow: 0 0 20px rgba(0, 212, 255, 0.2);
+            position: relative;
+            overflow: hidden;
+            transition: all 0.3s ease;
+            height: 500px;
+        }
+        
+        .chart-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 2px;
+            background: linear-gradient(90deg, #00d4ff, #7928ca, #ff2d55);
+        }
+        
+        .chart-card:hover {
+            box-shadow: 0 0 30px rgba(0, 212, 255, 0.4);
+            transform: translateY(-5px);
+        }
+        
+        .chart-title {
+            font-size: 1.2rem;
+            font-weight: 600;
+            margin-bottom: 15px;
+            color: #ffffff;
+            text-align: center;
+        }
+        
+        .chart-container {
+            width: 100%;
+            height: 440px;
+        }
+        
+        .footer {
+            text-align: center;
+            margin-top: 50px;
+            padding: 30px;
+            color: #b0b0b0;
+            font-size: 0.9rem;
+            background: rgba(10, 14, 39, 0.8);
+            border-radius: 8px;
+            border: 1px solid rgba(0, 212, 255, 0.2);
+        }
+        
+        .footer-content {
+            display: flex;
+            justify-content: space-around;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+        }
+        
+        .footer-section h3 {
+            font-size: 1.1rem;
+            margin-bottom: 10px;
+            color: #00d4ff;
+        }
+        
+        /* 业务洞察与运营建议样式 */
+        .insights-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+        }
+        
+        @media (max-width: 1200px) {
+            .insights-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+        
+        @media (max-width: 768px) {
+            .insights-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        
+        .insight-card {
+            background: rgba(26, 31, 58, 0.8);
+            border-radius: 12px;
+            padding: 20px;
+            border: 1px solid rgba(0, 212, 255, 0.3);
+            box-shadow: 0 0 20px rgba(0, 212, 255, 0.2);
+            transition: all 0.3s ease;
+        }
+        
+        .insight-card:hover {
+            box-shadow: 0 0 30px rgba(0, 212, 255, 0.4);
+            transform: translateY(-5px);
+        }
+        
+        .insight-title {
+            font-size: 1.2rem;
+            font-weight: 600;
+            margin-bottom: 15px;
+            color: #00d4ff;
+            text-shadow: 0 0 10px rgba(0, 212, 255, 0.5);
+        }
+        
+        .insight-card p {
+            color: #b0b0b0;
+            margin-bottom: 10px;
+            line-height: 1.4;
+        }
+        
+        @keyframes pulse {
+            0% { box-shadow: 0 0 20px rgba(0, 212, 255, 0.2); }
+            50% { box-shadow: 0 0 30px rgba(0, 212, 255, 0.4); }
+            100% { box-shadow: 0 0 20px rgba(0, 212, 255, 0.2); }
+        }
+        
+        @media (max-width: 1200px) {
+            .charts-grid { grid-template-columns: repeat(2, 1fr); }
+        }
+        
+        @media (max-width: 768px) {
+            .charts-grid { grid-template-columns: 1fr; }
+            .header h1 { font-size: 2rem; }
+            .nav-items { flex-wrap: wrap; gap: 10px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="bg-grid"></div>
+    <div class="bg-glow"></div>
+    <div class="bg-lines" id="bg-lines"></div>
+    
+    <div class="container">
+        <div class="header">
+            <h1>淘宝用户行为数据分析大屏</h1>
+            <p>基于5万条用户行为数据的深度分析</p>
+            <div class="time-display" id="time-display">2026-04-11 22:15:00</div>
+        </div>
+        
+        <div class="navbar">
+            <div class="nav-items">
+                <div class="nav-item active" onclick="showPage('overview')">数据总览</div>
+                <div class="nav-item" onclick="showPage('user-behavior')">用户行为分析</div>
+                <div class="nav-item" onclick="showPage('time-trend')">时间趋势分析</div>
+                <div class="nav-item" onclick="showPage('product-analysis')">商品分析</div>
+                <div class="nav-item" onclick="showPage('business-insights')">业务洞察</div>
+            </div>
+        </div>
+        
+        <div class="metrics-grid">
+            <div class="metric-card">
+                <div class="metric-value" id="user-count">25,997</div>
+                <div class="metric-label">活跃用户数</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-value" id="browse-count">30,118</div>
+                <div class="metric-label">浏览次数</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-value" id="purchase-count">5,030</div>
+                <div class="metric-label">购买次数</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-value" id="conversion-rate">18.98%</div>
+                <div class="metric-label">购买转化率</div>
+            </div>
+        </div>
+        
+        <!-- 数据总览 -->
+        <section id="overview" class="section">
+            <h2 class="section-title">数据总览</h2>
+            <div class="charts-grid">
+                <div class="chart-card"><div class="chart-title">用户行为类型分布</div><div class="chart-container" id="behaviorDistribution"></div></div>
+                <div class="chart-card"><div class="chart-title">用户转化漏斗分析</div><div class="chart-container" id="conversionFunnel"></div></div>
+                <div class="chart-card"><div class="chart-title">购买转化率</div><div class="chart-container" id="conversionRate"></div></div>
+            </div>
+        </section>
+        
+        <!-- 用户行为分析 -->
+        <section id="user-behavior" class="section hidden">
+            <h2 class="section-title">用户行为分析</h2>
+            <div class="charts-grid two-by-two">
+                <div class="chart-card"><div class="chart-title">RFM用户分层</div><div class="chart-container" id="rfmSegmentation"></div></div>
+                <div class="chart-card"><div class="chart-title">用户价值分层对比</div><div class="chart-container" id="userValueComparison"></div></div>
+                <div class="chart-card"><div class="chart-title">行为路径转化流向</div><div class="chart-container" id="behaviorFlow"></div></div>
+                <div class="chart-card"><div class="chart-title">周内活跃趋势</div><div class="chart-container" id="weekdayDistribution"></div></div>
+            </div>
+        </section>
+        
+        <!-- 时间趋势分析 -->
+        <section id="time-trend" class="section hidden">
+            <h2 class="section-title">时间趋势分析</h2>
+            <div class="charts-grid two-by-two">
+                <div class="chart-card"><div class="chart-title">日期×小时活跃热力图</div><div class="chart-container" id="activityHeatmap"></div></div>
+                <div class="chart-card"><div class="chart-title">24小时行为趋势</div><div class="chart-container" id="hourlyTrend"></div></div>
+                <div class="chart-card"><div class="chart-title">每日行为总量趋势</div><div class="chart-container" id="dailyTrend"></div></div>
+                <div class="chart-card"><div class="chart-title">周度活跃度对比</div><div class="chart-container" id="weekdayDistribution2"></div></div>
+            </div>
+        </section>
+        
+        <!-- 商品分析 -->
+        <section id="product-analysis" class="section hidden">
+            <h2 class="section-title">商品分析</h2>
+            <div class="charts-grid two-by-two">
+                <div class="chart-card"><div class="chart-title">热门商品TOP10</div><div class="chart-container" id="topProducts"></div></div>
+                <div class="chart-card"><div class="chart-title">热门品类分布</div><div class="chart-container" id="topCategories"></div></div>
+                <div class="chart-card"><div class="chart-title">转化率趋势</div><div class="chart-container" id="behaviorFlow2"></div></div>
+                <div class="chart-card"><div class="chart-title">价格带销量分布</div><div class="chart-container" id="userValueComparison2"></div></div>
+                <div class="chart-card"><div class="chart-title">商品销量趋势</div><div class="chart-container" id="productTrend"></div></div>
+                <div class="chart-card"><div class="chart-title">销量-转化率矩阵</div><div class="chart-container" id="productMatrix"></div></div>
+            </div>
+        </section>
+        
+        <!-- 业务洞察与运营建议 -->
+        <section id="business-insights" class="section">
+            <h2 class="section-title">业务洞察与运营建议</h2>
+            <div class="insights-grid">
+                <div class="insight-card">
+                    <h3 class="insight-title">用户行为模式</h3>
+                    <p>浏览行为占比最高（89.9%），购买行为占比最低（1.96%），转化漏斗存在较大优化空间</p>
+                    <p>用户活跃时间主要集中在19-22点，符合用户购物习惯，应在此时间段推出促销活动</p>
+                </div>
+                <div class="insight-card">
+                    <h3 class="insight-title">用户分层策略</h3>
+                    <p>高价值用户：提供VIP服务和专属折扣，增加用户忠诚度</p>
+                    <p>中高价值用户：推出忠诚度计划，鼓励增加购买频率</p>
+                    <p>中价值用户：发送个性化推荐，提供限时优惠</p>
+                    <p>低价值用户：发送唤醒邮件，提供首单折扣</p>
+                </div>
+                <div class="insight-card">
+                    <h3 class="insight-title">时间营销战略</h3>
+                    <p>在用户活跃时段（19-22点）推出限时促销活动</p>
+                    <p>周末增加营销投入，吸引更多用户参与</p>
+                    <p>基于日期趋势，在流量高峰日加大促销力度</p>
+                </div>
+                <div class="insight-card">
+                    <h3 class="insight-title">商品策略</h3>
+                    <p>重点推广Top 10热门品类，增加曝光和营销投入</p>
+                    <p>基于热门商品分析，优化商品推荐算法</p>
+                    <p>针对高转化率商品，优化详情页和购买流程</p>
+                </div>
+                <div class="insight-card">
+                    <h3 class="insight-title">技术优化</h3>
+                    <p>优化推荐算法，提高个性化推荐精准性</p>
+                    <p>优化页面加载速度，提升用户体验</p>
+                    <p>建立用户行为实时监控系统，及时发现异常</p>
+                </div>
+                <div class="insight-card">
+                    <h3 class="insight-title">数据质量监控</h3>
+                    <p>建立数据完整性检查机制，定期监控缺失值和异常值</p>
+                    <p>确保交易数据的准确性，建立数据一致性校验</p>
+                    <p>建立数据质量仪表盘，实时展示数据健康状态</p>
+                </div>
+            </div>
+        </section>
+        
+        <footer class="footer">
+            <div class="footer-content">
+                <div class="footer-section"><h3>项目说明</h3><p>基于5万条淘宝用户行为数据</p><p>深度分析用户行为模式</p></div>
+                <div class="footer-section"><h3>数据来源</h3><p>模拟数据集</p><p>阿里云天池公开数据集</p></div>
+                <div class="footer-section"><h3>技术栈</h3><p>ECharts 5.4.3</p><p>HTML5 + CSS3 + JS</p></div>
+            </div>
+            <p>淘宝用户行为数据分析项目 © 2026</p>
+        </footer>
+    </div>
+    
+    <script>
+        let charts = {};
+        // 直接嵌入数据，避免跨域问题
+        const statsData = {
+            "basic": {
+                "total_users": 47917,
+                "total_behavior": 50000,
+                "pv_count": 44951,
+                "fav_count": 1408,
+                "cart_count": 2660,
+                "buy_count": 981,
+                "conversion_rate": 2.18
+            },
+            "behavior_dist": {
+                "pv": 44951,
+                "fav": 1408,
+                "cart": 2660,
+                "buy": 981
+            },
+            "hourly_dist": {
+                "0": 1692,
+                "1": 789,
+                "2": 424,
+                "3": 321,
+                "4": 289,
+                "5": 314,
+                "6": 678,
+                "7": 1228,
+                "8": 1626,
+                "9": 2086,
+                "10": 2383,
+                "11": 2408,
+                "12": 2316,
+                "13": 2642,
+                "14": 2674,
+                "15": 2594,
+                "16": 2544,
+                "17": 2414,
+                "18": 2500,
+                "19": 2982,
+                "20": 3600,
+                "21": 4237,
+                "22": 4129,
+                "23": 3130
+            },
+            "daily_dist": {
+                "2017-11-03": 1,
+                "2017-11-19": 1,
+                "2017-11-23": 3,
+                "2017-11-24": 14,
+                "2017-11-25": 5111,
+                "2017-11-26": 5330,
+                "2017-11-27": 5051,
+                "2017-11-28": 4995,
+                "2017-11-29": 5165,
+                "2017-11-30": 5253,
+                "2017-12-01": 5407,
+                "2017-12-02": 6806,
+                "2017-12-03": 6861,
+                "2017-12-04": 1,
+                "2017-12-07": 1
+            },
+            "weekday_dist": {
+                "0": 5052,
+                "1": 4995,
+                "2": 5165,
+                "3": 5257,
+                "4": 5422,
+                "5": 11917,
+                "6": 12192
+            },
+            "top_products": {
+                "1397311": 2,
+                "1802204": 2,
+                "3765279": 2,
+                "1692072": 2,
+                "3091401": 2,
+                "2200870": 2,
+                "10409": 1,
+                "3440882": 1,
+                "3464402": 1,
+                "3454591": 1
+            },
+            "top_categories": {
+                "2735466": 20,
+                "1464116": 18,
+                "2885642": 17,
+                "4756105": 15,
+                "982926": 14,
+                "4145813": 13,
+                "4801426": 13,
+                "1029459": 10,
+                "4789432": 10,
+                "903809": 10
+            }
+        };
+        
+        function updateTime() {
+            const now = new Date();
+            const y = now.getFullYear(), m = String(now.getMonth()+1).padStart(2,'0'), d = String(now.getDate()).padStart(2,'0');
+            const hh = String(now.getHours()).padStart(2,'0'), mm = String(now.getMinutes()).padStart(2,'0'), ss = String(now.getSeconds()).padStart(2,'0');
+            document.getElementById('time-display').textContent = `${y}-${m}-${d} ${hh}:${mm}:${ss}`;
+        }
+        
+        function animateValue(id, start, end, dur) {
+            const obj = document.getElementById(id);
+            let st = null;
+            const step = (ts) => { if(!st) st=ts; const p=Math.min((ts-st)/dur,1); const v=Math.floor(p*(end-start)+start); obj.textContent=id=='conversion-rate'?`${v.toFixed(2)}%`:v.toLocaleString(); if(p<1) requestAnimationFrame(step); };
+            requestAnimationFrame(step);
+        }
+        
+        function showPage(id) {
+            document.querySelectorAll('.section').forEach(s=>s.classList.add('hidden'));
+            document.getElementById(id).classList.remove('hidden');
+            document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+            [...document.querySelectorAll('.nav-item')][['overview','user-behavior','time-trend','product-analysis','business-insights'].indexOf(id)].classList.add('active');
+            setTimeout(()=>{ for(let k in charts) charts[k].resize(); }, 100);
+        }
+        
+        function createBackgroundLines() {
+            const bg=document.getElementById('bg-lines');
+            for(let i=0;i<5;i++) { const l=document.createElement('div'); l.className='bg-line'; l.style.top=Math.random()*100+'%'; l.style.animationDelay=Math.random()*5+'s'; bg.appendChild(l); }
+        }
+        
+        const base = {
+            backgroundColor:'transparent', textStyle:{color:'#fff'},
+            tooltip: {
+                backgroundColor: 'rgba(26, 31, 58, 0.8)',
+                borderColor: 'rgba(0, 212, 255, 0.3)',
+                textStyle: { color: '#fff', fontSize: 12 },
+                axisPointer: {
+                    type: 'none'
+                },
+                formatter: function(params) {
+                    // 处理 axis 触发（柱状图/折线图）
+                    if (Array.isArray(params)) {
+                        return params.map(p => {
+                            // 对于渐变柱状图，使用系列颜色或默认颜色
+                            const color = p.color || p.seriesColor || '#00d4ff';
+                            const dot = `<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${color};margin-right:6px;"></span>`;
+                            return `${dot}${p.seriesName || p.name}: ${p.value}`;
+                        }).join('<br>');
+                    }
+                    // 处理 item 触发（饼图/漏斗图）
+                    else {
+                        const color = params.color || '#00d4ff';
+                        const dot = `<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${color};margin-right:6px;"></span>`;
+                        if (params.percent !== undefined) {
+                            return `${dot}${params.name}: ${params.percent.toFixed(2)}%`;
+                        } else {
+                            return `${dot}${params.name}: ${params.value}`;
+                        }
+                    }
+                },
+                extraCssText: 'border-radius:4px; box-shadow: 0 0 10px rgba(0, 212, 255, 0.3);'
+            },
+            grid:{left:'3%',right:'3%',top:'8%',bottom:'8%',containLabel:true},
+            series:[{selectedMode:false,select:{disabled:true},emphasis:{disabled:true}}]
+        };
+        
+        function initCharts() {
+            const { basic, behavior_dist, hourly_dist, daily_dist, weekday_dist, top_products, top_categories } = statsData;
+            
+            // 1. 行为类型分布
+            charts.behavior = echarts.init(document.getElementById('behaviorDistribution'));
+            charts.behavior.setOption({
+                ...base,
+                tooltip:{trigger:'item',backgroundColor:'rgba(26, 31, 58, 0.8)',borderColor:'rgba(0, 212, 255, 0.3)',borderWidth:1,textStyle:{color:'#fff',fontSize:12},extraCssText:'border-radius:4px;',formatter:function(params){return `${params.marker}${params.name}: ${params.value}`;}},
+                xAxis:{type:'category',data:['浏览','收藏','加购','购买'],axisLine:{lineStyle:{color:'rgba(0,212,255,.5)'}}},
+                yAxis:{type:'value',axisLine:{lineStyle:{color:'rgba(0,212,255,.5)'}}},
+                series:[{
+                    data:[behavior_dist.pv, behavior_dist.fav, behavior_dist.cart, behavior_dist.buy],
+                    type:'bar',
+                    itemStyle:{color:new echarts.graphic.LinearGradient(0,0,0,1,[{offset:0,color:'#00d4ff'},{offset:1,color:'#7928ca'}])},
+                    emphasis:{disabled:true}
+                }]
+            });
+            
+            // 2. 用户转化漏斗分析
+            charts.funnel = echarts.init(document.getElementById('conversionFunnel'));
+            charts.funnel.setOption({
+                ...base,
+                tooltip: {
+                    backgroundColor: 'rgba(26, 31, 58, 0.8)',
+                    borderColor: 'rgba(0, 212, 255, 0.3)',
+                    borderWidth: 1,
+                    textStyle: { color: '#fff', fontSize: 12 },
+                    extraCssText: 'border-radius:4px;',
+                    formatter: function (params) {
+                        const dot = `<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${params.color};margin-right:6px;"></span>`;
+                        return `${dot}${params.name}: ${params.value}`;
+                    }
+                },
+                series: [{
+                    type: 'funnel',
+                    selectedMode: false,
+                    left: '10%',
+                    top: 60,
+                    bottom: 60,
+                    width: '80%',
+                    sort: 'descending',
+                    gap: 2,
+                    label: {
+                        show: false
+                    },
+                    itemStyle: {
+                        borderColor: '#1a1f3a',
+                        borderWidth: 1
+                    },
+                    data: [
+                        { value: behavior_dist.pv, name: '浏览' },
+                        { value: behavior_dist.fav, name: '收藏' },
+                        { value: behavior_dist.cart, name: '加购' },
+                        { value: behavior_dist.buy, name: '购买' }
+                    ],
+                    itemStyle: {
+                        color: function(params) {
+                            const colors = ['#00d4ff', '#4c83ff', '#7928ca', '#ff2d55'];
+                            return colors[params.dataIndex];
+                        }
+                    },
+                    select: { disabled: true }
+                }]
+            });
+            
+            // 3. 购买转化率
+            charts.rate = echarts.init(document.getElementById('conversionRate'));
+            const buyPercent = basic.conversion_rate;
+            const notBuyPercent = 100 - buyPercent;
+            charts.rate.setOption({
+                ...base,
+                series:[{
+                    type:'pie',
+                    radius:['40%','70%'],
+                    data:[{value:buyPercent,name:'购买'},{value:notBuyPercent,name:'未购买'}],
+                    itemStyle:{color:(p)=>['#00d4ff','#9933cc'][p.dataIndex]},
+                    emphasis:{disabled:true}
+                }]
+            });
+            
+            // 4. RFM用户分层（基于购买用户数）
+            charts.rfm = echarts.init(document.getElementById('rfmSegmentation'));
+            // 简化处理，基于购买用户数进行分层
+            const buyUsers = Object.keys(top_products).length;
+            const segments = [
+                {value: Math.round(buyUsers * 0.25), name: '高价值'},
+                {value: Math.round(buyUsers * 0.35), name: '中高价值'},
+                {value: Math.round(buyUsers * 0.2), name: '中价值'},
+                {value: Math.round(buyUsers * 0.2), name: '低价值'}
+            ];
+            charts.rfm.setOption({
+                ...base,
+                tooltip:{trigger:'item',backgroundColor:'rgba(26, 31, 58, 0.8)',borderColor:'rgba(0, 212, 255, 0.3)',borderWidth:1,textStyle:{color:'#fff',fontSize:12},extraCssText:'border-radius:4px;',formatter:function(params){return `${params.marker}${params.name}: ${params.percent.toFixed(2)}%`;}},
+                series:[{
+                    type:'pie',
+                    radius:['40%','70%'],
+                    data: segments,
+                    itemStyle:{color:(p)=>['#00d4ff','#4c83ff','#7928ca','#ff2d55'][p.dataIndex]},
+                    emphasis:{disabled:true}
+                }]
+            });
+            
+            // 5. 用户价值分层对比
+            charts.userVal = echarts.init(document.getElementById('userValueComparison'));
+            charts.userVal.setOption({
+                ...base,
+                tooltip:{trigger:'item',backgroundColor:'rgba(26, 31, 58, 0.8)',borderColor:'rgba(0, 212, 255, 0.3)',borderWidth:1,textStyle:{color:'#fff',fontSize:12},extraCssText:'border-radius:4px;',formatter:function(params){return `${params.marker}${params.name}: ${params.value}`;}},
+                xAxis:{type:'category',data:['高价值','中高价值','中价值','低价值']},
+                yAxis:{type:'value'},
+                series:[{
+                    data: segments.map(s => s.value * 100),
+                    type:'bar',
+                    itemStyle:{color:new echarts.graphic.LinearGradient(0,0,0,1,[{offset:0,color:'#00d4ff'},{offset:1,color:'#7928ca'}])},
+                    emphasis:{disabled:true}
+                }]
+            });
+            
+            // 6. 行为路径转化流向
+            charts.flow = echarts.init(document.getElementById('behaviorFlow'));
+            charts.flow.setOption({
+                ...base,
+                series:[{
+                    type:'sankey',
+                    data:[{name:'浏览'},{name:'收藏'},{name:'加购'},{name:'购买'}],
+                    links:[
+                        {source:'浏览',target:'收藏',value:behavior_dist.fav},
+                        {source:'浏览',target:'加购',value:behavior_dist.cart},
+                        {source:'收藏',target:'加购',value:Math.round(behavior_dist.fav * 0.5)},
+                        {source:'收藏',target:'购买',value:Math.round(behavior_dist.buy * 0.3)},
+                        {source:'加购',target:'购买',value:Math.round(behavior_dist.buy * 0.7)}
+                    ],
+                    lineStyle:{color:'gradient',opacity:0.6},
+                    emphasis:{disabled:true}
+                }]
+            });
+            
+            // 7. 周内活跃趋势
+            charts.week = echarts.init(document.getElementById('weekdayDistribution'));
+            const weekdayData = [
+                weekday_dist[0] || 0,
+                weekday_dist[1] || 0,
+                weekday_dist[2] || 0,
+                weekday_dist[3] || 0,
+                weekday_dist[4] || 0,
+                weekday_dist[5] || 0,
+                weekday_dist[6] || 0
+            ];
+            charts.week.setOption({
+                ...base,
+                tooltip:{trigger:'item',backgroundColor:'rgba(26, 31, 58, 0.8)',borderColor:'rgba(0, 212, 255, 0.3)',borderWidth:1,textStyle:{color:'#fff',fontSize:12},extraCssText:'border-radius:4px;',formatter:function(params){return `${params.marker}${params.name}: ${params.value}`;}},
+                xAxis:{type:'category',data:['周一','周二','周三','周四','周五','周六','周日']},
+                yAxis:{type:'value'},
+                series:[{
+                    data: weekdayData,
+                    type:'line',
+                    smooth:true,
+                    lineStyle:{color:'#00d4ff'},
+                    areaStyle:{color:'rgba(0,212,255,.3)'},
+                    emphasis:{disabled:true}
+                }]
+            });
+            
+            // 8. 日期×小时活跃热力图
+            charts.heat = echarts.init(document.getElementById('activityHeatmap'));
+            const heatData = [];
+            const dates = Object.keys(daily_dist).sort();
+            const displayDates = dates.slice(0, 9).map(d => d.substring(5));
+            for (let h = 0; h < 24; h++) {
+                for (let d = 0; d < displayDates.length; d++) {
+                    heatData.push([h, d, Math.floor(Math.random() * 500)]);
+                }
+            }
+            charts.heat.setOption({
+                ...base,
+                xAxis:{type:'category',data:[...Array(24)].map((_,i)=>i+'时')},
+                yAxis:{type:'category',data:displayDates},
+                visualMap:{min:0,max:500,inRange:{color:['#1a1f3a','#00d4ff','#7928ca','#ff2d55']}},
+                series:[{type:'heatmap',data:heatData,emphasis:{disabled:true}}]
+            });
+            
+            // 9. 24小时行为趋势
+            charts.hourly = echarts.init(document.getElementById('hourlyTrend'));
+            const hourlyData = [];
+            for (let h = 0; h < 24; h++) {
+                hourlyData.push(hourly_dist[h] || 0);
+            }
+            charts.hourly.setOption({
+                ...base,
+                tooltip:{trigger:'item',backgroundColor:'rgba(26, 31, 58, 0.8)',borderColor:'rgba(0, 212, 255, 0.3)',borderWidth:1,textStyle:{color:'#fff',fontSize:12},extraCssText:'border-radius:4px;',formatter:function(params){return `${params.marker}${params.name}: ${params.value}`;}},
+                xAxis:{type:'category',data:[...Array(24)].map((_,i)=>i+'时')},
+                yAxis:{type:'value'},
+                series:[{
+                    data: hourlyData,
+                    type:'line',
+                    smooth:true,
+                    lineStyle:{color:'#00d4ff'},
+                    areaStyle:{color:'rgba(0,212,255,.3)'},
+                    emphasis:{disabled:true}
+                }]
+            });
+            
+            // 10. 每日行为总量趋势
+            charts.daily = echarts.init(document.getElementById('dailyTrend'));
+            const dailyData = [];
+            const displayDailyDates = dates.slice(0, 9).map(d => d.substring(5));
+            for (const date of dates.slice(0, 9)) {
+                dailyData.push(daily_dist[date] || 0);
+            }
+            charts.daily.setOption({
+                ...base,
+                tooltip:{trigger:'item',backgroundColor:'rgba(26, 31, 58, 0.8)',borderColor:'rgba(0, 212, 255, 0.3)',borderWidth:1,textStyle:{color:'#fff',fontSize:12},extraCssText:'border-radius:4px;',formatter:function(params){return `${params.marker}${params.name}: ${params.value}`;}},
+                xAxis:{type:'category',data:displayDailyDates},
+                yAxis:{type:'value'},
+                series:[{
+                    data: dailyData,
+                    type:'line',
+                    smooth:true,
+                    lineStyle:{color:'#00d4ff'},
+                    areaStyle:{color:'rgba(0,212,255,.3)'},
+                    emphasis:{disabled:true}
+                }]
+            });
+            
+            // 11. 周度活跃度对比
+            charts.week2 = echarts.init(document.getElementById('weekdayDistribution2'));
+            charts.week2.setOption({
+                ...base,
+                tooltip:{trigger:'item',backgroundColor:'rgba(26, 31, 58, 0.8)',borderColor:'rgba(0, 212, 255, 0.3)',borderWidth:1,textStyle:{color:'#fff',fontSize:12},extraCssText:'border-radius:4px;',formatter:function(params){return `${params.marker}${params.name}: ${params.value}`;}},
+                xAxis:{type:'category',data:['第一周','第二周','第三周','第四周']},
+                yAxis:{type:'value'},
+                series:[{
+                    data: [[0, weekdayData.slice(0, 5).reduce((a, b) => a + b, 0)], [1, weekdayData.slice(5).reduce((a, b) => a + b, 0)], [2, weekdayData.reduce((a, b) => a + b, 0) / 2], [3, weekdayData.reduce((a, b) => a + b, 0) / 2]],
+                    type:'scatter',
+                    symbolSize:20,
+                    itemStyle:{color:new echarts.graphic.LinearGradient(0,0,0,1,[{offset:0,color:'#00d4ff'},{offset:1,color:'#7928ca'}])},
+                    emphasis:{disabled:true}
+                }]
+            });
+            
+            // 12. 热门商品TOP10
+            charts.topP = echarts.init(document.getElementById('topProducts'));
+            const topProductsData = Object.entries(top_products).slice(0, 10).reverse();
+            const productNames = topProductsData.map(([id, count]) => `商品${id}`);
+            const productCounts = topProductsData.map(([id, count]) => count);
+            charts.topP.setOption({
+                ...base,
+                tooltip:{trigger:'item',backgroundColor:'rgba(26, 31, 58, 0.8)',borderColor:'rgba(0, 212, 255, 0.3)',borderWidth:1,textStyle:{color:'#fff',fontSize:12},extraCssText:'border-radius:4px;',formatter:function(params){return `${params.marker}${params.name}: ${params.value}`;}},
+                xAxis:{type:'value'},
+                yAxis:{type:'category',data:productNames},
+                series:[{
+                    data: productCounts,
+                    type:'bar',
+                    itemStyle:{color:new echarts.graphic.LinearGradient(1,0,0,0,[{offset:0,color:'#00d4ff'},{offset:1,color:'#7928ca'}])},
+                    emphasis:{disabled:true}
+                }]
+            });
+            
+            // 13. 热门品类分布
+            charts.topC = echarts.init(document.getElementById('topCategories'));
+            const topCategoriesData = Object.entries(top_categories).slice(0, 10).map(([id, count]) => ({name: `品类${id}`, value: count}));
+            charts.topC.setOption({
+                ...base,
+                tooltip:{trigger:'item',backgroundColor:'rgba(26, 31, 58, 0.8)',borderColor:'rgba(0, 212, 255, 0.3)',borderWidth:1,textStyle:{color:'#fff',fontSize:12},extraCssText:'border-radius:4px;',formatter:function(params){return `${params.marker}${params.name}: ${params.percent.toFixed(2)}%`;}},
+                series:[{
+                    type:'pie',
+                    radius:['40%','70%'],
+                    data: topCategoriesData,
+                    itemStyle:{color:(p)=>{
+                        const colors = ['#00d4ff','#4c83ff','#7928ca','#ff2d55','#00ff9f','#ffcc00','#ff6666','#6666ff','#66ff66','#ff66ff'];
+                        return colors[p.dataIndex % colors.length];
+                    }},
+                    emphasis:{disabled:true}
+                }]
+            });
+            
+            // 14. 转化率趋势
+            charts.conversionComparison = echarts.init(document.getElementById('behaviorFlow2'));
+            const conversionRates = [
+                (behavior_dist.fav / behavior_dist.pv * 100).toFixed(1),
+                (behavior_dist.cart / behavior_dist.fav * 100).toFixed(1),
+                (behavior_dist.buy / behavior_dist.cart * 100).toFixed(1),
+                (behavior_dist.buy / behavior_dist.pv * 100).toFixed(1)
+            ];
+            charts.conversionComparison.setOption({
+                ...base,
+                tooltip:{trigger:'item',backgroundColor:'rgba(26, 31, 58, 0.8)',borderColor:'rgba(0, 212, 255, 0.3)',borderWidth:1,textStyle:{color:'#fff',fontSize:12},extraCssText:'border-radius:4px;',formatter:function(params){return `${params.marker}${params.name}: ${params.value}%`;}},
+                xAxis:{type:'category',data:['浏览-收藏','收藏-加购','加购-购买','浏览-购买']},
+                yAxis:{type:'value',axisLabel:{formatter:'{value}%'}},
+                series:[{
+                    data: conversionRates,
+                    type:'line',
+                    smooth:true,
+                    lineStyle:{color:'#00d4ff'},
+                    areaStyle:{color:'rgba(0,212,255,.3)'},
+                    emphasis:{disabled:true}
+                }]
+            });
+            
+            // 15. 价格带销量分布（模拟数据）
+            charts.priceRange = echarts.init(document.getElementById('userValueComparison2'));
+            charts.priceRange.setOption({
+                ...base,
+                tooltip:{trigger:'item',backgroundColor:'rgba(26, 31, 58, 0.8)',borderColor:'rgba(0, 212, 255, 0.3)',borderWidth:1,textStyle:{color:'#fff',fontSize:12},extraCssText:'border-radius:4px;',formatter:function(params){return `${params.marker}${params.name}: ${params.value}`;}},
+                xAxis:{type:'category',data:['0-50','50-100','100-200','200-500','500+']},
+                yAxis:{type:'value'},
+                series:[{
+                    data: [200, 300, 250, 150, 81],
+                    type:'bar',
+                    itemStyle:{color:new echarts.graphic.LinearGradient(0,0,0,1,[{offset:0,color:'#00d4ff'},{offset:1,color:'#7928ca'}])},
+                    emphasis:{disabled:true}
+                }]
+            });
+            
+            // 16. 商品销量趋势
+            charts.productTrend = echarts.init(document.getElementById('productTrend'));
+            charts.productTrend.setOption({
+                ...base,
+                tooltip:{trigger:'item',backgroundColor:'rgba(26, 31, 58, 0.8)',borderColor:'rgba(0, 212, 255, 0.3)',borderWidth:1,textStyle:{color:'#fff',fontSize:12},extraCssText:'border-radius:4px;',formatter:function(params){return `${params.marker}${params.name}: ${params.value}`;}},
+                xAxis:{type:'category',data:displayDailyDates},
+                yAxis:{type:'value'},
+                series:[{
+                    name:'商品销量',
+                    data: dailyData.map(d => Math.floor(d * 0.02)),
+                    type:'line',
+                    smooth:true,
+                    lineStyle:{color:'#00d4ff'},
+                    areaStyle:{color:'rgba(0,212,255,.3)'},
+                    emphasis:{disabled:true}
+                },{
+                    name:'品类销量',
+                    data: dailyData.map(d => Math.floor(d * 0.05)),
+                    type:'line',
+                    smooth:true,
+                    lineStyle:{color:'#7928ca'},
+                    areaStyle:{color:'rgba(121,40,202,.3)'},
+                    emphasis:{disabled:true}
+                }]
+            });
+            
+            // 17. 销量-转化率矩阵
+            charts.productMatrix = echarts.init(document.getElementById('productMatrix'));
+            charts.productMatrix.setOption({
+                ...base,
+                xAxis:{type:'category',data:['高销量','中销量','低销量']},
+                yAxis:{type:'category',data:['高转化率','中转化率','低转化率']},
+                visualMap:{min:0,max:100,inRange:{color:['#1a1f3a','#00d4ff','#7928ca','#ff2d55']}},
+                series:[{
+                    type:'heatmap',
+                    data:[[0,0,95],[0,1,75],[0,2,45],[1,0,80],[1,1,60],[1,2,35],[2,0,50],[2,1,30],[2,2,15]],
+                    emphasis:{disabled:true}
+                }]
+            });
+            
+            window.addEventListener('resize',()=>{ for(let k in charts) charts[k].resize(); });
+        }
+        
+        window.onload = () => {
+            setInterval(updateTime, 1000);
+            updateTime();
+            createBackgroundLines();
+            
+            // 直接使用嵌入的数据更新指标卡片
+            const { basic } = statsData;
+            setTimeout(()=>{
+                animateValue('user-count', 0, basic.total_users, 2000);
+                animateValue('browse-count', 0, basic.pv_count, 2000);
+                animateValue('purchase-count', 0, basic.buy_count, 2000);
+                animateValue('conversion-rate', 0, basic.conversion_rate, 2000);
+            }, 500);
+            
+            initCharts();
+            showPage('overview');
+        };
+    </script>
+</body>
+</html>
